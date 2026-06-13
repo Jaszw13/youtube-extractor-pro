@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube Extractor Pro</title>
+    <style>
+        :root {
+            /* Dark theme (default) */
+            --primary: #00d4ff;
+            --primary-glow: rgba(0, 212, 255, 0.25);
+            --primary-dark: #0099cc;
+            --accent: #a855f7;
+            --bg: #060b1a;
+            --bg-card: #0e1530;
+            --bg-input: #151d3a;
+            --text: #f0f2ff;
+            --text-dim: #6b74a0;
+            --border: #1e2a52;
+            --success: #00ff88;
+            --error: #ff4757;
+            --warning: #ffbe0b;
+            --radius: 16px;
+            --shadow: 0 8px 40px rgba(0,0,0,.4);
+        }
+
+        [data-theme="light"] {
+            --primary: #0066cc;
+            --primary-glow: rgba(0, 102, 204, 0.15);
+            --primary-dark: #004c99;
+            --accent: #7c3aed;
+            --bg: #f5f7ff;
+            --bg-card: #ffffff;
+            --bg-input: #f0f2f8;
+            --text: #1a1a2e;
+            --text-dim: #6b7280;
+            --border: #e5e7eb;
+            --shadow: 0 8px 40px rgba(0,0,0,.08);
+        }
+
+        *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+        body {
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Microsoft YaHei', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100dvh;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+            transition: background .4s, color .4s;
+        }
+
+        /* ── ambient background ── */
+        body::before {
+            content: '';
+            position: fixed; inset: 0;
+            background:
+                radial-gradient(ellipse 80% 60% at 20% 10%, rgba(0,212,255,.06), transparent 60%),
+                radial-gradient(ellipse 60% 50% at 80% 90%, rgba(168,85,247,.05), transparent 60%);
+            pointer-events: none;
+            z-index: 0;
+            transition: opacity .4s;
+        }
+
+        [data-theme="light"] body::before {
+            opacity: 0;
+        }
+
+        /* ── grid overlay ── */
+        body::after {
+            content: '';
+            position: fixed; inset: 0;
+            background-image:
+                linear-gradient(rgba(0,212,255,.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,212,255,.025) 1px, transparent 1px);
+            background-size: 60px 60px;
+            pointer-events: none;
+            z-index: 0;
+            transition: opacity .4s;
+        }
+
+        [data-theme="light"] body::after {
+            opacity: 0.3;
+            background-image:
+                linear-gradient(rgba(0,0,0,.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,0,0,.04) 1px, transparent 1px);
+        }
+
+        /* ── layout ── */
+        .wrap {
+            position: relative; z-index: 1;
+            max-width: 860px;
+            margin: 0 auto;
+            padding: 48px 24px 80px;
+        }
+
+        /* ── header ── */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 36px;
+        }
+
+        .brand h1 {
+            font-size: 2rem;
+            font-weight: 800;
+            letter-spacing: -1.5px;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .brand p {
+            margin-top: 6px;
+            color: var(--text-dim);
+            font-size: .95rem;
+            letter-spacing: .3px;
+        }
+
+        /* ── theme toggle ── */
+        .theme-btn {
+            width: 44px; height: 44px;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            background: var(--bg-card);
+            color: var(--text);
+            font-size: 1.2rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: border-color .25s, transform .2s;
+        }
+
+        .theme-btn:hover {
+            border-color: var(--primary);
+            transform: scale(1.05);
+        }
+
+        /* ── status bar ── */
+        .status-bar {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-bottom: 28px;
+            flex-wrap: wrap;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: .8rem;
+            font-weight: 600;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            transition: border-color .3s;
+        }
+
+        .status-pill .dot {
+            width: 7px; height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .5; }
+        }
+
+        .dot-ok  { background: var(--success); box-shadow: 0 0 6px var(--success); }
+        .dot-warn { background: var(--warning); box-shadow: 0 0 6px var(--warning); }
+        .dot-err  { background: var(--error); box-shadow: 0 0 6px var(--error); }
+
+        /* ── card ── */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 36px;
+            box-shadow: var(--shadow);
+            transition: box-shadow .3s, border-color .3s;
+        }
+
+        .card:hover {
+            box-shadow: 0 12px 50px var(--primary-glow);
+        }
+
+        /* ── input ── */
+        .field-label {
+            display: block;
+            margin-bottom: 10px;
+            font-size: .78rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: var(--text-dim);
+        }
+
+        .url-wrap {
+            position: relative;
+            margin-bottom: 28px;
+        }
+
+        .url-input {
+            width: 100%;
+            padding: 16px 20px 16px 48px;
+            background: var(--bg-input);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            color: var(--text);
+            font-size: 1rem;
+            font-family: inherit;
+            transition: border-color .25s, box-shadow .25s;
+        }
+
+        .url-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px var(--primary-glow);
+        }
+
+        .url-input::placeholder { color: var(--text-dim); }
+
+        .url-icon {
+            position: absolute;
+            left: 16px; top: 50%; transform: translateY(-50%);
+            font-size: 1.2rem;
+            pointer-events: none;
+        }
+
+        /* ── options ── */
+        .opts {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+
+        .opt-box {
+            background: var(--bg-input);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            padding: 18px;
+            transition: border-color .25s, background .25s, transform .2s;
+        }
+
+        .opt-box:hover {
+            border-color: var(--primary);
+            background: rgba(0,212,255,.03);
+            transform: translateY(-2px);
+        }
+
+        .opt-box label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: .95rem;
+        }
+
+        .opt-box input[type="checkbox"] {
+            width: 18px; height: 18px;
+            accent-color: var(--primary);
+            cursor: pointer;
+        }
+
+        .opt-box select {
+            width: 100%;
+            margin-top: 10px;
+            padding: 9px 10px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: .9rem;
+            cursor: pointer;
+            transition: border-color .2s;
+        }
+
+        .opt-box select:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .opt-desc {
+            display: block;
+            margin-top: 6px;
+            font-size: .78rem;
+            color: var(--text-dim);
+            padding-left: 28px;
+        }
+
+        /* ── button ── */
+        .btn-go {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            color: #fff;
+            font-size: 1.1rem;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: transform .2s, box-shadow .2s;
+            letter-spacing: .4px;
+        }
+
+        .btn-go::after {
+            content: '';
+            position: absolute; inset: 0;
+            background: linear-gradient(90deg, transparent 30%, rgba(255,255,255,.18) 50%, transparent 70%);
+            transform: translateX(-100%);
+            transition: transform .6s;
+        }
+
+        .btn-go:hover { transform: translateY(-2px); box-shadow: 0 8px 28px var(--primary-glow); }
+        .btn-go:hover::after { transform: translateX(100%); }
+        .btn-go:active { transform: translateY(0); }
+        .btn-go:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+        /* ── progress ── */
+        .progress { display: none; margin-top: 28px; }
+        .progress.show { display: block; animation: fadeIn .4s ease-out; }
+
+        .bar-track {
+            width: 100%;
+            height: 6px;
+            background: var(--bg-input);
+            border-radius: 99px;
+            overflow: hidden;
+            margin-bottom: 14px;
+        }
+
+        .bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--primary), var(--accent));
+            border-radius: 99px;
+            transition: width .35s ease;
+            position: relative;
+        }
+
+        .bar-fill::after {
+            content: '';
+            position: absolute; inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,.3), transparent);
+            animation: shimmer 1.8s infinite;
+        }
+
+        @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+        .progress-msg {
+            text-align: center;
+            color: var(--text-dim);
+            font-size: .9rem;
+        }
+
+        .spin {
+            display: inline-block;
+            width: 16px; height: 16px;
+            border: 2px solid rgba(255,255,255,.2);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: rotate .8s linear infinite;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+
+        @keyframes rotate { to { transform: rotate(360deg); } }
+
+        /* ── result ── */
+        .result { display: none; margin-top: 28px; }
+        .result.show { display: block; animation: fadeIn .4s ease-out; }
+
+        .result-box {
+            background: var(--bg-input);
+            border: 2px solid var(--success);
+            border-radius: 12px;
+            padding: 24px;
+        }
+
+        .result-box h3 { color: var(--success); margin-bottom: 14px; font-size: 1.1rem; }
+
+        .file-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 14px;
+            background: var(--bg-card);
+            border-radius: 8px;
+            margin-bottom: 10px;
+            transition: background .2s, transform .2s;
+        }
+
+        .file-row:hover { background: rgba(0,212,255,.07); transform: translateX(4px); }
+
+        .file-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .file-icon { font-size: 1.1rem; }
+
+        .dl-link {
+            padding: 7px 14px;
+            background: var(--primary);
+            border: none;
+            border-radius: 6px;
+            color: #fff;
+            text-decoration: none;
+            font-size: .85rem;
+            font-weight: 600;
+            transition: background .2s, transform .15s;
+        }
+
+        .dl-link:hover { background: var(--primary-dark); transform: scale(1.04); }
+
+        .no-file {
+            padding: 10px 14px;
+            background: rgba(255,190,11,.06);
+            border: 1px solid rgba(255,190,11,.2);
+            border-radius: 8px;
+            margin-bottom: 10px;
+            color: var(--warning);
+            font-size: .88rem;
+        }
+
+        /* ── alert ── */
+        .alert {
+            display: none;
+            border: 2px solid var(--error);
+            background: rgba(255,71,87,.08);
+            border-radius: 12px;
+            padding: 16px 20px;
+            margin-top: 20px;
+            color: var(--error);
+            font-weight: 500;
+            animation: shake .45s ease-out;
+        }
+
+        .alert.show { display: block; }
+
+        @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
+
+        /* ── history ── */
+        .history { display: none; margin-top: 28px; }
+        .history.show { display: block; animation: fadeIn .4s ease-out; }
+
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .history-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .history-clear {
+            padding: 6px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg-input);
+            color: var(--text-dim);
+            font-size: .8rem;
+            cursor: pointer;
+            transition: border-color .2s, color .2s;
+        }
+
+        .history-clear:hover {
+            border-color: var(--error);
+            color: var(--error);
+        }
+
+        .history-item {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+            margin-bottom: 10px;
+            transition: border-color .2s;
+        }
+
+        .history-item:hover {
+            border-color: var(--primary);
+        }
+
+        .history-item-title {
+            font-weight: 600;
+            font-size: .95rem;
+            margin-bottom: 6px;
+            color: var(--text);
+        }
+
+        .history-item-meta {
+            font-size: .8rem;
+            color: var(--text-dim);
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .history-item-status {
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: .75rem;
+            font-weight: 600;
+        }
+
+        .status-completed { background: rgba(0,255,136,.1); color: var(--success); }
+        .status-failed { background: rgba(255,71,87,.1); color: var(--error); }
+
+        /* ── toggle history btn ── */
+        .btn-history {
+            padding: 8px 16px;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            background: var(--bg-card);
+            color: var(--text);
+            font-size: .9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: border-color .25s, transform .2s;
+            margin-top: 16px;
+            width: 100%;
+        }
+
+        .btn-history:hover {
+            border-color: var(--primary);
+            transform: translateY(-1px);
+        }
+
+        /* ── animations ── */
+        @keyframes fadeDown { from { opacity:0; transform:translateY(-24px); } to { opacity:1; transform:translateY(0); } }
+        @keyframes fadeUp   { from { opacity:0; transform:translateY(24px); }  to { opacity:1; transform:translateY(0); } }
+        @keyframes fadeIn   { from { opacity:0; } to { opacity:1; } }
+
+        .brand  { animation: fadeDown .7s ease-out both; }
+        .card    { animation: fadeUp .7s .1s ease-out both; }
+        .status-bar { animation: fadeDown .7s .15s ease-out both; }
+
+        /* ── keyboard shortcut hint ── */
+        .shortcut-hint {
+            text-align: center;
+            margin-top: 12px;
+            font-size: .78rem;
+            color: var(--text-dim);
+        }
+
+        .shortcut-hint kbd {
+            padding: 2px 6px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            font-size: .75rem;
+            font-family: inherit;
+        }
+
+        /* ── responsive ── */
+        @media (max-width: 640px) {
+            .wrap { padding: 24px 14px 60px; }
+            .brand h1 { font-size: 1.7rem; }
+            .card { padding: 24px 18px; }
+            .opts { grid-template-columns: 1fr; }
+            .header { flex-direction: column; gap: 16px; align-items: flex-start; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+
+    <div class="header">
+        <div class="brand">
+            <h1>YouTube Extractor Pro</h1>
+            <p>智能視頻下載 · MP3+字幕 · AI 語音轉錄</p>
+        </div>
+        <button class="theme-btn" id="btnTheme" title="切換主題" onclick="toggleTheme()">🌙</button>
+    </div>
+
+    <!-- status pills -->
+    <div class="status-bar">
+        <span class="status-pill" id="pillServer"><span class="dot dot-err" id="dotServer"></span>Server</span>
+        <span class="status-pill" id="pillFFmpeg"><span class="dot dot-warn" id="dotFFmpeg"></span>FFmpeg</span>
+        <span class="status-pill" id="pillWhisper"><span class="dot dot-warn" id="dotWhisper"></span>Whisper</span>
+    </div>
+
+    <div class="card">
+        <!-- URL input -->
+        <label class="field-label">YouTube 鏈接</label>
+        <div class="url-wrap">
+            <span class="url-icon">&#9654;</span>
+            <input type="text" class="url-input" id="videoUrl"
+                   placeholder="粘貼 YouTube 鏈接 (https://www.youtube.com/watch?v=...)"
+                   onkeydown="handleKeydown(event)">
+        </div>
+
+        <!-- options — 三大功能 -->
+        <div class="opts">
+            <!-- 選項 1：下載視頻 -->
+            <div class="opt-box">
+                <label><input type="checkbox" id="optVideo" checked> 🎬 下載視頻 (MP4)</label>
+                <span class="opt-desc">下載 MP4 視頻到本地</span>
+                <select id="selQuality">
+                    <option value="best">最佳畫質</option>
+                    <option value="1080p">1080p</option>
+                    <option value="720p">720p</option>
+                    <option value="480p">480p</option>
+                </select>
+            </div>
+
+            <!-- 選項 2：下載MP3 + 提取字幕 -->
+            <div class="opt-box">
+                <label><input type="checkbox" id="optMp3Sub"> 🎵 下載MP3 + 提取字幕</label>
+                <span class="opt-desc">提取音頻為 MP3 並嘗試獲取 YouTube 字幕</span>
+            </div>
+
+            <!-- 選項 3：AI 語音轉錄 -->
+            <div class="opt-box">
+                <label><input type="checkbox" id="optAI"> 🤖 AI 語音轉錄</label>
+                <span class="opt-desc">使用 Whisper AI 將語音轉為文字（TXT）</span>
+                <select id="selLang">
+                    <option value="zh-Hant">繁體中文</option>
+                    <option value="zh-Hans">簡體中文</option>
+                    <option value="en">English</option>
+                    <option value="ja">日本語</option>
+                    <option value="ko">한국어</option>
+                    <option value="auto">自動偵測</option>
+                </select>
+            </div>
+        </div>
+
+        <button class="btn-go" id="btnGo" onclick="startExtract()">開始提取</button>
+
+        <div class="shortcut-hint">
+            快捷鍵：<kbd>Enter</kbd> 開始提取 · <kbd>Esc</kbd> 取消
+        </div>
+
+        <!-- progress -->
+        <div class="progress" id="progWrap">
+            <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
+            <p class="progress-msg" id="progMsg"><span class="spin"></span>處理中...</p>
+        </div>
+
+        <!-- alert -->
+        <div class="alert" id="alertBox"></div>
+    </div>
+
+    <!-- result -->
+    <div class="result" id="resultWrap">
+        <div class="result-box">
+            <h3>✅ 處理完成！</h3>
+            <p style="color:var(--text-dim);margin-bottom:14px;">視頻標題：<strong id="resTitle" style="color:var(--text)"></strong></p>
+            <div id="resFiles"></div>
+        </div>
+    </div>
+
+    <!-- history -->
+    <div class="history" id="historyWrap">
+        <div class="history-header">
+            <span class="history-title">📋 提取歷史</span>
+            <button class="history-clear" onclick="clearHistory()">清除歷史</button>
+        </div>
+        <div id="historyList"></div>
+    </div>
+
+    <button class="btn-history" id="btnToggleHistory" onclick="toggleHistory()">📋 顯示提取歷史</button>
+
+</div>
+
+<script>
+// ─── Theme Management ───
+const THEME_KEY = "yt_extractor_theme";
+
+function initTheme() {
+    const saved = localStorage.getItem(THEME_KEY) || "dark";
+    setTheme(saved);
+}
+
+function toggleTheme() {
+    const current = document.documentElement.getAttribute("data-theme");
+    const next = current === "dark" ? "light" : "dark";
+    setTheme(next);
+}
+
+function setTheme(theme) {
+    document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem(THEME_KEY, theme);
+    const btn = document.getElementById("btnTheme");
+    btn.textContent = theme === "dark" ? "🌙" : "☀️";
+}
+
+// ─── History Management ───
+const HISTORY_KEY = "yt_extractor_history";
+const MAX_HISTORY = 20;
+
+function loadHistory() {
+    try {
+        return JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+    } catch {
+        return [];
+    }
+}
+
+function saveHistory(history) {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, MAX_HISTORY)));
+}
+
+function addHistory(entry) {
+    const history = loadHistory();
+    history.unshift({
+        ...entry,
+        timestamp: Date.now(),
+    });
+    saveHistory(history);
+    renderHistory();
+}
+
+function clearHistory() {
+    if (!confirm("確定要清除所有提取歷史嗎？")) return;
+    localStorage.removeItem(HISTORY_KEY);
+    renderHistory();
+    document.getElementById("historyWrap").classList.remove("show");
+    document.getElementById("btnToggleHistory").textContent = "📋 顯示提取歷史";
+}
+
+function renderHistory() {
+    const history = loadHistory();
+    const list = document.getElementById("historyList");
+
+    if (history.length === 0) {
+        list.innerHTML = '<div style="text-align:center;color:var(--text-dim);padding:20px;">尚無提取歷史</div>';
+        return;
+    }
+
+    list.innerHTML = history.map(item => {
+        const date = new Date(item.timestamp);
+        const timeStr = `${date.getMonth()+1}/${date.getDate()} ${date.getHours()}:${String(date.getMinutes()).padStart(2,'0')}`;
+        const statusClass = item.status === "completed" ? "status-completed" : "status-failed";
+        const statusText = item.status === "completed" ? "✅ 完成" : "❌ 失敗";
+
+        return `
+            <div class="history-item">
+                <div class="history-item-title">${escapeHtml(item.title || "未知標題")}</div>
+                <div class="history-item-meta">
+                    <span class="history-item-status ${statusClass}">${statusText}</span>
+                    <span>🕐 ${timeStr}</span>
+                    ${item.files?.video ? '<span>🎬 視頻</span>' : ''}
+                    ${item.files?.audio ? '<span>🎵 MP3</span>' : ''}
+                    ${item.files?.subtitle ? '<span>📝 字幕</span>' : ''}
+                    ${item.files?.transcription ? '<span>🤖 轉錄</span>' : ''}
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
+function toggleHistory() {
+    const wrap = document.getElementById("historyWrap");
+    const btn = document.getElementById("btnToggleHistory");
+    if (wrap.classList.contains("show")) {
+        wrap.classList.remove("show");
+        btn.textContent = "📋 顯示提取歷史";
+    } else {
+        renderHistory();
+        wrap.classList.add("show");
+        btn.textContent = "📋 隱藏提取歷史";
+    }
+}
+
+// ─── Utilities ───
+function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str || "";
+    return div.innerHTML;
+}
+
+// ─── Globals ───
+let taskId = null, pollTimer = null;
+
+// ─── Health Check on Load ───
+window.addEventListener("load", async () => {
+    initTheme();
+    renderHistory();
+
+    try {
+        const r = await fetch("/api/v1/health");
+        const h = await r.json();
+
+        setPill("dotServer", "pillServer", true, "Server");
+        setPill("dotFFmpeg", "pillFFmpeg", h.ffmpeg, h.ffmpeg ? "FFmpeg" : "FFmpeg ✗");
+        setPill("dotWhisper", "pillWhisper", h.whisper_ready, h.whisper_ready ? "Whisper" : "Whisper (lazy)");
+
+        if (!h.ffmpeg) {
+            showAlert("⚠️ FFmpeg 未安裝，MP3 提取和 AI 轉錄功能不可用。安裝方法：brew install ffmpeg");
+        }
+    } catch {
+        setPill("dotServer", "pillServer", false, "Server ✗");
+        showAlert("⚠️ 無法連接後端服務，請先運行 python3 app.py");
+    }
+});
+
+function setPill(dotId, pillId, ok, text) {
+    const dot = document.getElementById(dotId);
+    const pill = document.getElementById(pillId);
+    dot.className = "dot " + (ok ? "dot-ok" : "dot-warn");
+    pill.childNodes[1].textContent = text;
+}
+
+// ─── Keyboard Shortcuts ───
+function handleKeydown(e) {
+    if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        startExtract();
+    }
+}
+
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+        if (pollTimer) {
+            clearInterval(pollTimer);
+            pollTimer = null;
+            resetBtn();
+            showAlert("❌ 已取消提取");
+        }
+    }
+});
+
+// ─── Start Extract ───
+async function startExtract() {
+    const url = document.getElementById("videoUrl").value.trim();
+    if (!url) return showAlert("請輸入 YouTube 鏈接！");
+    if (!/^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\/.+/.test(url))
+        return showAlert("請輸入有效的 YouTube 鏈接！");
+
+    const optVideo = document.getElementById("optVideo").checked;
+    const optMp3Sub = document.getElementById("optMp3Sub").checked;
+    const optAI = document.getElementById("optAI").checked;
+
+    if (!optVideo && !optMp3Sub && !optAI)
+        return showAlert("請至少選擇一項功能！");
+
+    const body = {
+        url,
+        download_video: optVideo,
+        download_mp3_sub: optMp3Sub,
+        transcribe: optAI,
+        quality: optVideo ? document.getElementById("selQuality").value : "best",
+        language: document.getElementById("selLang").value,
+    };
+
+    const btn = document.getElementById("btnGo");
+    btn.disabled = true;
+    btn.textContent = "處理中...";
+    hideAlert();
+    document.getElementById("resultWrap").classList.remove("show");
+
+    try {
+        const r = await fetch("/api/v1/extract", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+        });
+
+        if (!r.ok) {
+            const err = await r.json().catch(() => ({}));
+            throw new Error(err.error || `伺服器錯誤 ${r.status}`);
+        }
+
+        const d = await r.json();
+        taskId = d.task_id;
+        document.getElementById("progWrap").classList.add("show");
+        poll();
+    } catch (e) {
+        showAlert("提交失敗：" + e.message);
+        resetBtn();
+    }
+}
+
+// ─── Poll ───
+function poll() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(async () => {
+        try {
+            const r = await fetch(`/api/v1/task/${taskId}`);
+            if (!r.ok) throw new Error("任務查詢失敗");
+            const t = await r.json();
+
+            document.getElementById("barFill").style.width = t.progress + "%";
+            document.getElementById("progMsg").innerHTML = '<span class="spin"></span>' + escapeHtml(t.message);
+
+            if (t.status === "completed") {
+                clearInterval(pollTimer);
+                showResult(t);
+                addHistory({
+                    title: t.result?.title,
+                    status: "completed",
+                    files: t.result?.files,
+                });
+            }
+            if (t.status === "failed") {
+                clearInterval(pollTimer);
+                showAlert(t.message || "處理失敗");
+                resetBtn();
+                addHistory({
+                    title: document.getElementById("videoUrl").value,
+                    status: "failed",
+                });
+            }
+        } catch (e) {
+            // 靜默重試，3 次失敗後提示
+            if (!window._pollErrors) window._pollErrors = 0;
+            window._pollErrors++;
+            if (window._pollErrors > 3) {
+                clearInterval(pollTimer);
+                showAlert("輪詢任務狀態失敗，請刷新頁面重試");
+                resetBtn();
+            }
+        }
+    }, 1000);
+}
+
+// ─── Result ───
+function showResult(t) {
+    document.getElementById("progWrap").classList.remove("show");
+    document.getElementById("resultWrap").classList.add("show");
+    document.getElementById("resTitle").textContent = t.result.title;
+
+    const box = document.getElementById("resFiles");
+    box.innerHTML = "";
+
+    const map = [
+        ["video",        "🎬", "視頻文件 (MP4)"],
+        ["audio",        "🎵", "音頻文件 (MP3)"],
+        ["subtitle",     "📝", "字幕文件"],
+        ["transcription","🤖", "AI 轉錄文本 (TXT)"],
+    ];
+
+    map.forEach(([key, icon, label]) => {
+        const path = t.result.files[key];
+        if (!path) return;
+        const row = document.createElement("div");
+        row.className = "file-row";
+        const safePath = path.split("/").map(encodeURIComponent).join("/");
+        row.innerHTML = `<span class="file-label"><span class="file-icon">${icon}</span>${label}</span>`
+            + `<a href="/api/v1/download/${safePath}" class="dl-link" download>下載</a>`;
+        box.appendChild(row);
+    });
+
+    // 如果 MP3+字幕模式但沒有字幕，顯示提示
+    if (!t.result.files.subtitle && !t.result.files.transcription) {
+        const tip = document.createElement("div");
+        tip.className = "no-file";
+        tip.textContent = "⚠️ 此影片無 YouTube 字幕。如需文字內容，請使用「AI 語音轉錄」功能。";
+        box.appendChild(tip);
+    }
+
+    resetBtn();
+}
+
+// ─── Helpers ───
+function showAlert(msg) {
+    const el = document.getElementById("alertBox");
+    el.innerHTML = msg;  // 使用 innerHTML 以支持帶格式的提示
+    el.classList.add("show");
+}
+
+function hideAlert() {
+    document.getElementById("alertBox").classList.remove("show");
+}
+
+function resetBtn() {
+    const btn = document.getElementById("btnGo");
+    btn.disabled = false;
+    btn.textContent = "開始提取";
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+*.egg
+dist/
+build/
+eggs/
+
+# Virtual Environment
+venv/
+.venv/
+env/
+
+# Downloads (user data)
+downloads/
+
+# Logs
+*.log
+youtube_extractor.log
+
+# OS
+.DS_Store
+Thumbs.db
+.Trash-*/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Whisper model cache
+*.pt
+
+# Project specific
+generate_icon.py
